@@ -9,6 +9,7 @@ on:
 jobs:
   jobhunt:
     runs-on: ubuntu-latest
+    environment: jobhunt-automation
     env:
       TZ: Asia/Kolkata
 
