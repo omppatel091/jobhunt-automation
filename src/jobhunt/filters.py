@@ -8,6 +8,7 @@ from typing import Any, Optional
 
 from jobhunt.config import AppConfig
 from jobhunt.models import JobCategory, JobPosting, RoleTrack
+from jobhunt.security import sanitize_posting_text
 
 _GOVT_CATEGORIES = frozenset({
     JobCategory.CENTRAL_GOVT,
@@ -141,7 +142,11 @@ def is_experience_eligible(job: JobPosting, max_years: float = 3.0) -> bool:
 
 
 def filter_job(job: JobPosting, cfg: AppConfig) -> Optional[JobPosting]:
-    """Filter and enrich a JobPosting according to strict user tracks and eligibility."""
+    """Filter, sanitize, and enrich a JobPosting according to strict user tracks and eligibility."""
+    if job.raw_description:
+        clean_desc, _ = sanitize_posting_text(job.raw_description)
+        job.raw_description = clean_desc
+
     profile_cfg = cfg.profile
     exp_cfg = profile_cfg.get("experience", {})
     max_years = float(exp_cfg.get("max_years", 3.0))

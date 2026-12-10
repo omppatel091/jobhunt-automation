@@ -36,7 +36,7 @@ def score_job_against_profile(job: JobPosting, cfg: AppConfig) -> tuple[int, str
     if track_skills:
         score += int(35 * (len(matched) / len(track_skills)))
 
-    gujarat_locs = ("ahmedabad", "gandhinagar", "vadodara", "baroda", "bharuch", "surat", "ankleshwar", "jamnagar", "bhavnagar", "rajkot", "gujarat")
+    gujarat_locs = ("ahmedabad", "gandhinagar", "vadodara", "baroda", "bharuch", "surat", "ankleshwar", "halol", "dahej", "vapi", "hazira", "jamnagar", "bhavnagar", "rajkot", "gujarat")
     loc_l = (job.location or "").lower()
     pref_locs = [loc.lower() for loc in profile.get("candidate", {}).get("preferred_locations", [])]
     if any(gl in loc_l for gl in gujarat_locs):

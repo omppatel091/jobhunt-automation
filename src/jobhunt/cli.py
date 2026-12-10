@@ -14,11 +14,13 @@ from jobhunt.config import AppConfig, load_config
 from jobhunt.db import JobDatabase
 from jobhunt.filters import filter_job
 from jobhunt.models import ApplicationStatus, JobPosting
+from jobhunt.security import sanitize_posting_text
 from jobhunt.sources.aggregators import AggregatorsSource
 from jobhunt.sources.ats_boards import ATSBoardsSource
 from jobhunt.sources.base import BaseSource
 from jobhunt.sources.browser_portals import BrowserPortalsSource, PORTAL_LOGIN_URLS, interactive_login
 from jobhunt.sources.central_govt import CentralGovtSource
+from jobhunt.sources.freehire import FreehireSource
 from jobhunt.sources.gujarat_govt import GujaratGovtSource
 from jobhunt.sources.linkedin_guest import LinkedInGuestSource
 from jobhunt.sources.psu import PSUSource
@@ -27,6 +29,7 @@ from jobhunt.sources.tinyfish_careers import TinyFishCareersSource
 from jobhunt.sync.google_sheets import export_jobs_to_csv, sync_jobs_to_sheets
 from jobhunt.sync.notion import sync_jobs_to_notion
 from jobhunt.sync.notify import (
+    _is_gujarat_job,
     build_digest_html,
     build_digest_markdown,
     save_digest_files,
@@ -41,6 +44,7 @@ console = Console()
 def _build_sources(tier: str) -> list[BaseSource]:
     registry: dict[str, BaseSource] = {
         "ats": ATSBoardsSource(),
+        "freehire": FreehireSource(),
         "tinyfish": TinyFishCareersSource(),
         "aggregators": AggregatorsSource(),
         "public_portals": PublicPortalsSource(),
@@ -55,6 +59,7 @@ def _build_sources(tier: str) -> list[BaseSource]:
     if tier == "private":
         return [
             registry["ats"],
+            registry["freehire"],
             registry["tinyfish"],
             registry["aggregators"],
             registry["public_portals"],
@@ -215,6 +220,66 @@ def cmd_stats(cfg: AppConfig) -> int:
     return 0
 
 
+def cmd_shortlist(
+    cfg: AppConfig,
+    top_n: int,
+    track: str | None,
+    status: str | None,
+    gujarat_only: bool,
+) -> int:
+    with JobDatabase(cfg.db_path) as db:
+        items = db.query_jobs(role_track=track, status=status, limit=max(top_n * 4, 100))
+
+    if gujarat_only:
+        items = [j for j in items if _is_gujarat_job(j)]
+    else:
+        items = sorted(items, key=lambda j: (1 if _is_gujarat_job(j) else 0, j.match_score or -1), reverse=True)
+
+    shown = items[:top_n]
+    table = Table(title=f"JobHunt Shortlist ({len(shown)} of {len(items)})")
+    table.add_column("Job ID", no_wrap=True)
+    table.add_column("Score", justify="right")
+    table.add_column("Track", no_wrap=True)
+    table.add_column("Location")
+    table.add_column("Company")
+    table.add_column("Title")
+    table.add_column("Status", no_wrap=True)
+    for j in shown:
+        table.add_row(
+            j.job_id,
+            str(j.match_score if j.match_score is not None else "-"),
+            str(j.role_track or "-"),
+            j.location,
+            j.company_or_org,
+            j.title[:65],
+            str(j.status),
+        )
+    console.print(table)
+    return 0
+
+
+def cmd_inspect(cfg: AppConfig, job_id: str) -> int:
+    with JobDatabase(cfg.db_path) as db:
+        job = db.get_job(job_id)
+    if not job:
+        console.print(f"[red]Job ID not found:[/red] {job_id}")
+        return 1
+
+    clean_desc, sec_warnings = sanitize_posting_text(job.raw_description)
+    score, verdict, matched, missing = score_job_against_profile(job, cfg)
+    console.print(f"[bold cyan]{job.title}[/bold cyan] @ [bold]{job.company_or_org}[/bold]")
+    console.print(f"ID: {job.job_id} | Track: {job.role_track} | Score: {score}/100 ({verdict}) | Status: {job.status}")
+    console.print(f"Location: {job.location} | Posted: {job.posted_date or 'n/a'} | Deadline: {job.deadline_date or 'n/a'}")
+    console.print(f"Sources: {', '.join(job.alternate_sources)} | Apply URL: {job.apply_url}")
+    console.print(f"Matched skills: {', '.join(matched) or 'none'}")
+    console.print(f"Missing skills: {', '.join(missing) or 'none'}")
+    if sec_warnings:
+        console.print(f"[yellow]Posting integrity flags:[/yellow] {', '.join(sec_warnings)}")
+    console.print("\n[bold]Sanitized Description:[/bold]")
+    console.print(clean_desc[:3500])
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="jobhunt", description="Automated India Job Search Workflow")
     parser.add_argument("--root", default=None, help="Override project root path")
@@ -230,6 +295,7 @@ def build_parser() -> argparse.ArgumentParser:
             "private",
             "govt",
             "ats",
+            "freehire",
             "tinyfish",
             "aggregators",
             "public_portals",
@@ -265,6 +331,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_dl.add_argument("--days", type=int, default=7)
 
     sub.add_parser("stats", help="Show database job counts")
+
+    p_short = sub.add_parser("shortlist", help="Triage top ranked matching jobs from SQLite")
+    p_short.add_argument("--top", type=int, default=15)
+    p_short.add_argument("--track", choices=["qa_sdet", "ai_ml", "chem_software"], default=None)
+    p_short.add_argument("--status", choices=[s.value for s in ApplicationStatus], default="new")
+    p_short.add_argument("--gujarat-only", action="store_true")
+
+    p_insp = sub.add_parser("inspect", help="Inspect full sanitized posting & fit details for a Job ID")
+    p_insp.add_argument("job_id")
     return parser
 
 
@@ -300,6 +375,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_deadlines(cfg, args.days)
     if args.command == "stats":
         return cmd_stats(cfg)
+    if args.command == "shortlist":
+        return cmd_shortlist(cfg, args.top, args.track, args.status, args.gujarat_only)
+    if args.command == "inspect":
+        return cmd_inspect(cfg, args.job_id)
     return 1
 
 

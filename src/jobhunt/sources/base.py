@@ -11,6 +11,7 @@ from bs4 import BeautifulSoup
 
 from jobhunt.config import AppConfig
 from jobhunt.models import JobCategory, JobPosting
+from jobhunt.security import strip_hidden_html
 
 logger = logging.getLogger("jobhunt.sources")
 
@@ -35,6 +36,10 @@ _INDIA_LOCATION_HINTS = (
     "surat",
     "bharuch",
     "ankleshwar",
+    "halol",
+    "dahej",
+    "vapi",
+    "hazira",
     "jamnagar",
     "mumbai",
     "navi mumbai",
@@ -61,13 +66,10 @@ def build_http_client(timeout: float = 10.0) -> httpx.Client:
 
 
 def html_to_text(raw_html: str) -> str:
-    """Convert HTML snippets to normalized readable plain text."""
+    """Convert HTML snippets to sanitized, normalized readable plain text."""
     if not raw_html:
         return ""
-    soup = BeautifulSoup(raw_html, "lxml")
-    for tag in soup(["script", "style"]):
-        tag.decompose()
-    text = soup.get_text(separator=" ", strip=True)
+    text, _ = strip_hidden_html(raw_html)
     return " ".join(text.split())
 
 

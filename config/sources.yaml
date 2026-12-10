@@ -114,6 +114,19 @@ portals:
       - query: "Chemical engineering automation software simulation engineer careers India apply"
         use_ats_domains: false
 
+  freehire:
+    enabled: true
+    countries:
+      - "in"
+    posted_within_days: 2
+    max_reality_age_days: 7
+    limit_per_query: 25
+    queries:
+      - "QA Automation OR SDET"
+      - "AI ML OR Machine Learning"
+      - "Chemical OR Process Simulation OR SCADA"
+      - "Ahmedabad OR Vadodara OR Gandhinagar OR Bharuch"
+
   aggregators:
     adzuna:
       enabled: true
