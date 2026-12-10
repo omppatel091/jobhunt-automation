@@ -122,6 +122,7 @@ def cmd_report(
     send_telegram: bool,
     sync_sheets: bool,
     sync_notion: bool,
+    strict_email: bool = False,
 ) -> int:
     since_iso = (datetime.now(timezone.utc) - timedelta(hours=hours)).replace(microsecond=0).isoformat()
     with JobDatabase(cfg.db_path) as db:
@@ -153,6 +154,9 @@ def cmd_report(
                 if sent:
                     db.mark_emailed([j.job_id for j in new_jobs])
                 console.print(f"Email delivery: {'sent' if sent else 'skipped (missing SMTP env)'}")
+                if strict_email and not sent:
+                    console.print("[red]Strict email enabled and SMTP credentials are missing.[/red]")
+                    return 1
 
     if send_telegram:
         sent_tg = send_telegram_digest(md_text)
@@ -240,6 +244,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_rep = sub.add_parser("report", help="Generate daily digest and sync to Email / Google Sheets")
     p_rep.add_argument("--hours", type=int, default=24)
     p_rep.add_argument("--send-email", action="store_true")
+    p_rep.add_argument("--strict-email", action="store_true")
     p_rep.add_argument("--send-telegram", action="store_true")
     p_rep.add_argument("--sync-sheets", action="store_true")
     p_rep.add_argument("--sync-notion", action="store_true")
@@ -271,7 +276,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         interactive_login(args.portal, cfg)
         return 0
     if args.command == "report":
-        return cmd_report(cfg, args.hours, args.send_email, args.send_telegram, args.sync_sheets, args.sync_notion)
+        return cmd_report(
+            cfg,
+            args.hours,
+            args.send_email,
+            args.send_telegram,
+            args.sync_sheets,
+            args.sync_notion,
+            strict_email=args.strict_email,
+        )
     if args.command == "tailor":
         return cmd_tailor(cfg, args.job_id, args.top)
     if args.command == "status":
