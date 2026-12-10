@@ -1,0 +1,151 @@
+search_queries:
+  - "QA Automation Engineer"
+  - "SDET"
+  - "AI ML Engineer"
+  - "Machine Learning Engineer"
+  - "Chemical Process Simulation Software Engineer"
+  - "Aspen HYSYS Automation Engineer"
+
+portals:
+  public_portals:
+    enabled: true
+    shine:
+      enabled: true
+    internshala:
+      enabled: true
+    freshersworld:
+      enabled: true
+    freshersnow:
+      enabled: true
+
+  browser_portals:
+    enabled: false   # Requires one-time `jobhunt login <portal>`; public portals below need no login
+    headless: false
+    use_login_profile: true
+    max_jobs_per_query: 8
+    sites:
+      naukri:
+        enabled: true
+        experience_filter: "0-3"
+      apna:
+        enabled: true
+      linkedin:
+        enabled: false
+      foundit:
+        enabled: false
+      internshala:
+        enabled: false
+      indeed:
+        enabled: false
+      hirist:
+        enabled: false
+      instahyre:
+        enabled: false
+      cutshort:
+        enabled: false
+      wellfound:
+        enabled: false
+      glassdoor:
+        enabled: false
+      shine:
+        enabled: false
+      timesjobs:
+        enabled: false
+
+  linkedin_guest:
+    enabled: true
+    locations:
+      - "India"
+      - "Gujarat, India"
+    max_results_per_query: 6
+
+  ats_boards:
+    enabled: true
+    greenhouse:
+      - "groww"
+      - "druva"
+    lever:
+      - "meesho"
+      - "fampay"
+      - "zeta"
+    ashby:
+      - "composio"
+      - "replit"
+      - "perplexity"
+    smartrecruiters:
+      - "Siemens"
+      - "BoschGroup"
+    workday:
+      - name: "Honeywell"
+        url: "https://honeywell.wd5.myworkdayjobs.com/wday/cxs/honeywell/Honeywell/jobs"
+      - name: "Schneider Electric"
+        url: "https://schneiderele.wd3.myworkdayjobs.com/wday/cxs/schneiderele/External/jobs"
+      - name: "Emerson"
+        url: "https://emerson.wd5.myworkdayjobs.com/wday/cxs/emerson/Emerson/jobs"
+      - name: "AspenTech"
+        url: "https://aspentech.wd5.myworkdayjobs.com/wday/cxs/aspentech/AspenTech/jobs"
+      - name: "Linde"
+        url: "https://linde.wd3.myworkdayjobs.com/wday/cxs/linde/Linde_Careers/jobs"
+
+  aggregators:
+    adzuna:
+      enabled: true
+      country: "in"
+    remotive:
+      enabled: true
+    arbeitnow:
+      enabled: true
+    unstop:
+      enabled: true
+    himalayas:
+      enabled: true
+    jobicy:
+      enabled: true
+    jsearch_rapidapi:
+      enabled: false
+    serpapi_google_jobs:
+      enabled: false
+
+  central_govt:
+    enabled: true
+    sources:
+      ncs: "https://www.ncs.gov.in/"
+      cdac: "https://www.cdac.in/index.aspx?id=ca_current_openings"
+      nic: "https://www.nic.in/recruitment/"
+      nielit: "https://www.nielit.gov.in/recruitments"
+      isro: "https://www.isro.gov.in/Careers.html"
+      drdo_rac: "https://rac.gov.in/"
+      csir_csmcri: "https://www.csmcri.res.in/jobs"
+      csir_ncl: "https://jobs.ncl.res.in/"
+      freejobalert_central: "https://www.freejobalert.com/government-jobs/"
+      indgovtjobs: "https://www.indgovtjobs.in/"
+      sarkariresult: "https://www.sarkariresult.com/latestjob.php"
+
+  gujarat_govt:
+    enabled: true
+    sources:
+      ojas: "https://ojas.gujarat.gov.in/AdvtList.aspx?type=lbnCurrentAdvertisement"
+      gpsc: "https://gpsc.gujarat.gov.in/"
+      gsssb: "https://gsssb.gujarat.gov.in/"
+      gil: "https://gil.gujarat.gov.in/"
+      bisag_n: "https://bisag-n.gov.in/"
+      gsfc: "https://www.gsfclimited.com/"
+      gnfc: "https://www.gnfc.in/career/"
+      gacl: "https://www.gacl.com/career/"
+      guvnl: "https://www.guvnl.com/"
+      freejobalert_gujarat: "https://www.freejobalert.com/gujarat-government-jobs/"
+
+  psu:
+    enabled: true
+    sources:
+      ongc: "https://ongcindia.com/web/eng/career"
+      iocl: "https://iocl.com/latest-job-opening"
+      bpcl: "https://www.bharatpetroleum.in/careers/current-openings.aspx"
+      hpcl: "https://jobs.hpcl.co.in/Recruit_New/"
+      gail: "https://gailonline.com/CRApplyingGail.html"
+      eil: "https://recruitment.eil.co.in/"
+      cris: "https://cris.org.in/career"
+      bel: "https://bel-india.in/careers/"
+      hal: "https://hal-india.co.in/careers"
+      ntpc: "https://careers.ntpc.co.in/"
+      freejobalert_psu: "https://www.freejobalert.com/psu-jobs/"

@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jobhunt"
+version = "0.1.0"
+description = "Automated India job search workflow for QA/SDET, AI/ML, and Chemical+Software roles across private portals, Central/Gujarat Govt, and PSUs."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27.0",
+    "beautifulsoup4>=4.12.3",
+    "lxml>=5.2.0",
+    "pyyaml>=6.0.1",
+    "pydantic>=2.7.0",
+    "python-dotenv>=1.0.1",
+    "pypdf>=4.2.0",
+    "rich>=13.7.1",
+]
+
+[project.optional-dependencies]
+browser = ["playwright>=1.45.0"]
+sheets = ["gspread>=6.1.0", "google-auth>=2.29.0"]
+dev = ["pytest>=8.2.0", "pytest-httpx>=0.30.0"]
+
+[project.scripts]
+jobhunt = "jobhunt.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

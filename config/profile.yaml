@@ -1,0 +1,81 @@
+candidate:
+  name: "Om Patel"
+  email: "om.p.patel091@gmail.com"
+  phone: ""
+  location: "Gujarat, India"
+  preferred_locations:
+    - "Ahmedabad"
+    - "Gandhinagar"
+    - "Vadodara"
+    - "Bharuch"
+    - "Surat"
+    - "Bengaluru"
+    - "Hyderabad"
+    - "Pune"
+    - "Mumbai"
+    - "Delhi NCR"
+    - "Chennai"
+    - "Remote"
+    - "India"
+
+experience:
+  min_years: 0
+  max_years: 3
+  include_internships: true
+  max_post_age_days: 1
+
+education:
+  degrees:
+    - "B.E. Information Technology (2025)"
+    - "Diploma in Chemical Engineering (2022)"
+  graduation_year: 2025
+
+gate:
+  appeared: false
+  papers: []          # e.g. ["CH", "CS", "DA"]
+  score: null
+  require_non_gate_only: false
+
+govt_preferences:
+  include_contractual: true
+  include_apprenticeship: false
+  max_age_limit_check: 28
+
+target_tracks:
+  - "qa_sdet"
+  - "ai_ml"
+  - "chem_software"
+
+notifications:
+  email_enabled: true
+  telegram_enabled: false
+
+tracker:
+  google_sheets_enabled: false
+  google_sheet_id: "1Bb2evNGg9dptAkCnveTF6BchCYKyQi4Ey9boLYCHz4E"
+  notion_enabled: false
+
+skills:
+  qa_sdet:
+    - "Python"
+    - "Playwright"
+    - "Selenium"
+    - "Pytest"
+    - "API Testing"
+    - "Postman"
+    - "CI/CD"
+  ai_ml:
+    - "Python"
+    - "PyTorch"
+    - "Scikit-learn"
+    - "LangChain"
+    - "LLM / RAG"
+    - "Computer Vision"
+    - "Pandas"
+    - "FastAPI"
+  chem_software:
+    - "Chemical Engineering Fundamentals"
+    - "Process Simulation (Aspen / DWSIM)"
+    - "MATLAB / Python Scientific Computing"
+    - "SCADA / DCS / Process Automation"
+    - "Industrial AI / Data Modeling"

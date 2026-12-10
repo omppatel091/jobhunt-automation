@@ -1,0 +1,66 @@
+name: Daily JobHunt Pipeline
+
+on:
+  schedule:
+    # 03:00 UTC = 08:30 AM IST every day
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  jobhunt:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Kolkata
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install JobHunt
+        run: pip install -e .
+
+      - name: Restore SQLite job database
+        uses: actions/cache/restore@v4
+        with:
+          path: data/jobhunt.db
+          key: jobhunt-db-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            jobhunt-db-
+
+      - name: Fetch & filter jobs across all no-login portals
+        run: python -m jobhunt fetch --tier all --no-browser
+
+      - name: Generate digest & send email
+        env:
+          SMTP_HOST: smtp.gmail.com
+          SMTP_PORT: "587"
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+          RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+        run: python -m jobhunt report --hours 24 --send-email
+
+      - name: Save updated SQLite job database
+        if: always() && hashFiles('data/jobhunt.db') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: data/jobhunt.db
+          key: jobhunt-db-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload digest snapshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jobhunt-digest-${{ github.run_id }}
+          path: output/digests/
+          retention-days: 7
+
