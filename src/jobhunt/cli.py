@@ -23,6 +23,7 @@ from jobhunt.sources.gujarat_govt import GujaratGovtSource
 from jobhunt.sources.linkedin_guest import LinkedInGuestSource
 from jobhunt.sources.psu import PSUSource
 from jobhunt.sources.public_portals import PublicPortalsSource
+from jobhunt.sources.tinyfish_careers import TinyFishCareersSource
 from jobhunt.sync.google_sheets import export_jobs_to_csv, sync_jobs_to_sheets
 from jobhunt.sync.notion import sync_jobs_to_notion
 from jobhunt.sync.notify import (
@@ -40,6 +41,7 @@ console = Console()
 def _build_sources(tier: str) -> list[BaseSource]:
     registry: dict[str, BaseSource] = {
         "ats": ATSBoardsSource(),
+        "tinyfish": TinyFishCareersSource(),
         "aggregators": AggregatorsSource(),
         "public_portals": PublicPortalsSource(),
         "linkedin_guest": LinkedInGuestSource(),
@@ -53,6 +55,7 @@ def _build_sources(tier: str) -> list[BaseSource]:
     if tier == "private":
         return [
             registry["ats"],
+            registry["tinyfish"],
             registry["aggregators"],
             registry["public_portals"],
             registry["linkedin_guest"],
@@ -227,6 +230,7 @@ def build_parser() -> argparse.ArgumentParser:
             "private",
             "govt",
             "ats",
+            "tinyfish",
             "aggregators",
             "public_portals",
             "linkedin_guest",

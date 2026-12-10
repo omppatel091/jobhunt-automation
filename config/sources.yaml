@@ -87,6 +87,33 @@ portals:
       - name: "Linde"
         url: "https://linde.wd3.myworkdayjobs.com/wday/cxs/linde/Linde_Careers/jobs"
 
+  tinyfish_careers:
+    enabled: true
+    location: "IN"
+    language: "en"
+    max_search_results_per_query: 10
+    max_fetch_urls: 30
+    ats_domains:
+      - "boards.greenhouse.io"
+      - "jobs.lever.co"
+      - "jobs.ashbyhq.com"
+      - "jobs.smartrecruiters.com"
+      - "myworkdayjobs.com"
+      - "apply.workable.com"
+    queries:
+      - query: "QA Automation Engineer OR SDET India"
+        use_ats_domains: true
+      - query: "AI ML Engineer OR Machine Learning Engineer India"
+        use_ats_domains: true
+      - query: "Chemical Process Simulation OR Aspen HYSYS OR SCADA software engineer India"
+        use_ats_domains: true
+      - query: "QA Automation Engineer OR SDET careers Gujarat Ahmedabad Vadodara India apply"
+        use_ats_domains: false
+      - query: "AI ML Engineer OR Machine Learning Engineer careers Gujarat India apply"
+        use_ats_domains: false
+      - query: "Chemical engineering automation software simulation engineer careers India apply"
+        use_ats_domains: false
+
   aggregators:
     adzuna:
       enabled: true
