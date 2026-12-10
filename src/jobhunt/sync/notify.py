@@ -123,71 +123,159 @@ def build_digest_markdown(
     return "\n".join(lines).strip() + "\n"
 
 
+def _short_title(title: str, limit: int = 105) -> str:
+    cleaned = " ".join((title or "").split())
+    if len(cleaned) <= limit:
+        return cleaned
+    return cleaned[: limit - 1].rstrip() + "…"
+
+
+def _badge(label: str, bg: str, fg: str) -> str:
+    return (
+        f"<span style='display:inline-block;background:{bg};color:{fg};font-size:11px;"
+        f"font-weight:600;padding:2px 8px;border-radius:12px;margin-right:6px;'>"
+        f"{html.escape(label)}</span>"
+    )
+
+
 def build_digest_html(
     new_jobs: list[JobPosting],
     deadlines: list[JobPosting],
     attention_needed: list[str] | None = None,
     run_date: Optional[date] = None,
 ) -> str:
-    """Render a clean HTML email digest."""
+    """Render a clean, card-based Gmail-safe HTML email digest."""
     today = run_date or date.today()
-    parts = [
-        "<html><body style='font-family:Segoe UI,Arial,sans-serif;color:#1f2937;line-height:1.5;'>",
-        f"<h2>Daily JobHunt Digest — {today.isoformat()}</h2>",
-        f"<p><strong>New Matched Jobs:</strong> {len(new_jobs)} &nbsp;|&nbsp; "
-        f"<strong>Upcoming Deadlines (&le;7d):</strong> {len(deadlines)}</p>",
-    ]
-
-    if attention_needed:
-        parts.append("<h3>Action Needed (Portal Login / Verification)</h3><ul>")
-        for msg in attention_needed:
-            parts.append(f"<li>{html.escape(msg)}</li>")
-        parts.append("</ul>")
-
-    if deadlines:
-        parts.append("<h3 style='color:#b91c1c;'>Urgent Govt &amp; PSU Deadlines</h3><ul>")
-        for j in deadlines:
-            parts.append(
-                f"<li><strong>[{html.escape(j.deadline_date or '')}]</strong> "
-                f"<a href='{html.escape(j.apply_url)}'>{html.escape(j.title)}</a> — "
-                f"{html.escape(j.company_or_org)} (GATE: {html.escape(j.gate_required)})</li>"
-            )
-        parts.append("</ul>")
-
-    def _render_job_list(title: str, items: list[JobPosting], max_items: Optional[int] = 25) -> None:
-        if not items:
-            return
-        parts.append(f"<h3>{html.escape(title)} ({len(items)})</h3><ul>")
-        shown = items if max_items is None else items[:max_items]
-        for j in shown:
-            meta_bits = [j.company_or_org, j.location]
-            if j.salary_or_pay:
-                meta_bits.append(j.salary_or_pay)
-            if j.deadline_date:
-                meta_bits.append(f"Deadline: {j.deadline_date}")
-            if j.match_score is not None:
-                meta_bits.append(f"Score: {j.match_score}")
-            meta = " | ".join(html.escape(b) for b in meta_bits if b)
-            parts.append(
-                f"<li><a href='{html.escape(j.apply_url)}'><strong>{html.escape(j.title)}</strong></a> "
-                f"({meta}) <code>{html.escape(', '.join(j.alternate_sources))}</code></li>"
-            )
-        parts.append("</ul>")
-
     gujarat_jobs = [j for j in new_jobs if _is_gujarat_job(j)]
     remaining_jobs = [j for j in new_jobs if not _is_gujarat_job(j)]
 
-    _render_job_list("Priority: Gujarat Jobs", gujarat_jobs, max_items=None)
+    parts = [
+        "<!DOCTYPE html><html><body style='margin:0;padding:16px;background-color:#f3f4f6;"
+        "font-family:Segoe UI,Roboto,Arial,sans-serif;color:#111827;line-height:1.45;'>",
+        "<div style='max-width:680px;margin:0 auto;'>",
+        "<div style='background:#0f172a;color:#ffffff;padding:20px 24px;border-radius:10px;margin-bottom:16px;'>",
+        f"<div style='font-size:20px;font-weight:700;margin-bottom:6px;'>JobHunt Daily Digest — {today.isoformat()}</div>",
+        "<div style='font-size:13px;color:#cbd5e1;'>"
+        f"<strong>{len(new_jobs)}</strong> New Matches &nbsp;&bull;&nbsp; "
+        f"<strong>{len(gujarat_jobs)}</strong> Gujarat Priority &nbsp;&bull;&nbsp; "
+        f"<strong>{len(deadlines)}</strong> Deadlines (&le;7d)</div>",
+        "</div>",
+    ]
+
+    if attention_needed:
+        parts.append(
+            "<div style='background:#fef3c7;border-left:4px solid #d97706;padding:12px 16px;"
+            "border-radius:6px;margin-bottom:16px;'>"
+            "<div style='font-weight:700;color:#92400e;margin-bottom:6px;'>Action Needed (Portal Session)</div><ul style='margin:0;padding-left:18px;'>"
+        )
+        for msg in attention_needed:
+            parts.append(f"<li style='font-size:13px;color:#78350f;'>{html.escape(msg)}</li>")
+        parts.append("</ul></div>")
+
+    if deadlines:
+        parts.append(
+            "<div style='background:#fef2f2;border:1px solid #fecaca;border-left:4px solid #dc2626;"
+            "padding:14px 18px;border-radius:8px;margin-bottom:18px;'>"
+            "<div style='font-size:15px;font-weight:700;color:#991b1b;margin-bottom:10px;'>"
+            "Urgent Govt &amp; PSU Deadlines</div>"
+        )
+        for j in deadlines:
+            parts.append(
+                "<div style='padding:8px 0;border-top:1px solid #fee2e2;'>"
+                f"<div style='font-size:13px;font-weight:600;color:#111827;'>"
+                f"[{html.escape(j.deadline_date or '')}] "
+                f"<a href='{html.escape(j.apply_url)}' style='color:#991b1b;text-decoration:none;'>"
+                f"{html.escape(_short_title(j.title))}</a></div>"
+                f"<div style='font-size:12px;color:#4b5563;margin-top:2px;'>"
+                f"{html.escape(j.company_or_org)} &nbsp;|&nbsp; GATE: {html.escape(j.gate_required)}</div>"
+                "</div>"
+            )
+        parts.append("</div>")
+
+    def _render_job_list(
+        title: str,
+        items: list[JobPosting],
+        accent: str = "#2563eb",
+        max_items: Optional[int] = 25,
+    ) -> None:
+        if not items:
+            return
+        parts.append(
+            f"<div style='margin-bottom:20px;'>"
+            f"<div style='font-size:15px;font-weight:700;color:#0f172a;border-left:4px solid {accent};"
+            f"padding-left:10px;margin-bottom:10px;'>{html.escape(title)} ({len(items)})</div>"
+        )
+        shown = items if max_items is None else items[:max_items]
+        for j in shown:
+            badges: list[str] = []
+            if j.match_score is not None:
+                if j.match_score >= 80:
+                    badges.append(_badge(f"Score {j.match_score}", "#dcfce7", "#166534"))
+                elif j.match_score >= 65:
+                    badges.append(_badge(f"Score {j.match_score}", "#dbeafe", "#1e40af"))
+                else:
+                    badges.append(_badge(f"Score {j.match_score}", "#f3f4f6", "#374151"))
+            if j.deadline_date:
+                badges.append(_badge(f"Deadline {j.deadline_date}", "#fee2e2", "#991b1b"))
+            if j.gate_required and j.gate_required != "unknown":
+                badges.append(_badge(f"GATE: {j.gate_required}", "#ede9fe", "#5b21b6"))
+            if j.is_contractual:
+                badges.append(_badge("Contractual", "#fef3c7", "#92400e"))
+            for src in j.alternate_sources[:2]:
+                badges.append(_badge(src, "#f1f5f9", "#475569"))
+
+            sub_bits = [j.company_or_org, j.location]
+            if j.salary_or_pay:
+                sub_bits.append(j.salary_or_pay)
+            sub_line = " &bull; ".join(html.escape(b) for b in sub_bits if b)
+
+            parts.append(
+                "<div style='background:#ffffff;border:1px solid #e5e7eb;border-radius:8px;"
+                "padding:14px 16px;margin-bottom:10px;'>"
+                "<table width='100%' cellpadding='0' cellspacing='0' border='0'><tr>"
+                "<td style='vertical-align:top;padding-right:12px;'>"
+                f"<div style='font-size:15px;font-weight:700;color:#0f172a;margin-bottom:4px;'>"
+                f"<a href='{html.escape(j.apply_url)}' style='color:#0f172a;text-decoration:none;'>"
+                f"{html.escape(_short_title(j.title))}</a></div>"
+                f"<div style='font-size:13px;color:#4b5563;margin-bottom:8px;'>{sub_line}</div>"
+                f"<div>{''.join(badges)}</div>"
+                "</td>"
+                "<td style='vertical-align:middle;text-align:right;white-space:nowrap;'>"
+                f"<a href='{html.escape(j.apply_url)}' style='display:inline-block;background:{accent};"
+                "color:#ffffff;font-size:12px;font-weight:600;padding:8px 14px;border-radius:6px;"
+                "text-decoration:none;'>Apply &rarr;</a>"
+                "</td></tr></table></div>"
+            )
+        parts.append("</div>")
+
+    _render_job_list("Priority: Gujarat Jobs", gujarat_jobs, accent="#0f766e", max_items=None)
 
     govt_cats = {JobCategory.CENTRAL_GOVT, JobCategory.GUJARAT_GOVT, JobCategory.PSU}
     govt_jobs = [j for j in remaining_jobs if j.category in govt_cats]
     private_jobs = [j for j in remaining_jobs if j.category not in govt_cats]
 
-    for track in (RoleTrack.QA_SDET, RoleTrack.AI_ML, RoleTrack.CHEM_SOFTWARE):
-        _render_job_list(f"All-India & Remote — {_TRACK_LABELS[track]}", [j for j in private_jobs if j.role_track == track])
+    _render_job_list(
+        f"All-India & Remote — {_TRACK_LABELS[RoleTrack.QA_SDET]}",
+        [j for j in private_jobs if j.role_track == RoleTrack.QA_SDET],
+        accent="#2563eb",
+    )
+    _render_job_list(
+        f"All-India & Remote — {_TRACK_LABELS[RoleTrack.AI_ML]}",
+        [j for j in private_jobs if j.role_track == RoleTrack.AI_ML],
+        accent="#7c3aed",
+    )
+    _render_job_list(
+        f"All-India & Remote — {_TRACK_LABELS[RoleTrack.CHEM_SOFTWARE]}",
+        [j for j in private_jobs if j.role_track == RoleTrack.CHEM_SOFTWARE],
+        accent="#d97706",
+    )
+    _render_job_list("New Central Govt & PSU Notices", govt_jobs, accent="#334155")
 
-    _render_job_list("New Central Govt & PSU Notices", govt_jobs)
-    parts.append("</body></html>")
+    parts.append(
+        "<div style='font-size:11px;color:#6b7280;text-align:center;margin-top:20px;'>"
+        "Automated by JobHunt • Sent only for newly discovered QA/SDET, AI/ML &amp; Chemical+Tech postings."
+        "</div></div></body></html>"
+    )
     return "".join(parts)
 
 
