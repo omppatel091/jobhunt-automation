@@ -22,7 +22,7 @@ experience:
   min_years: 0
   max_years: 3
   include_internships: true
-  max_post_age_days: 2
+  max_post_age_days: 1
 
 education:
   degrees:

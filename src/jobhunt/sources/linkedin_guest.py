@@ -37,6 +37,7 @@ class LinkedInGuestSource(BaseSource):
         queries = cfg.sources.get("search_queries", [])
         locations = li_cfg.get("locations") or [li_cfg.get("location", "India")]
         max_results = int(li_cfg.get("max_results_per_query", 8))
+        time_range = str(li_cfg.get("time_range", "r604800"))
 
         client = self._get_client()
         should_close = self._external_client is None
@@ -49,7 +50,7 @@ class LinkedInGuestSource(BaseSource):
                 for query in queries:
                     if rate_limit_hits >= 3:
                         break
-                    cards, was_limited = self._search_cards(client, query, location)
+                    cards, was_limited = self._search_cards(client, query, location, time_range=time_range)
                     if was_limited:
                         rate_limit_hits += 1
                         continue
@@ -73,13 +74,19 @@ class LinkedInGuestSource(BaseSource):
                 client.close()
         return jobs
 
-    def _search_cards(self, client: httpx.Client, query: str, location: str) -> tuple[list[JobPosting], bool]:
+    def _search_cards(
+        self,
+        client: httpx.Client,
+        query: str,
+        location: str,
+        time_range: str = "r604800",
+    ) -> tuple[list[JobPosting], bool]:
         url = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
         params = {
             "keywords": query,
             "location": location,
             "f_E": "1,2",  # Internship + Entry level / Associate
-            "f_TPR": "r604800",  # Past 7 days
+            "f_TPR": time_range,
             "start": "0",
         }
         try:

@@ -54,6 +54,7 @@ portals:
 
   linkedin_guest:
     enabled: true
+    time_range: "r86400"   # Past 24 hours only
     locations:
       - "India"
       - "Gujarat, India"
@@ -118,8 +119,8 @@ portals:
     enabled: true
     countries:
       - "in"
-    posted_within_days: 2
-    max_reality_age_days: 7
+    posted_within_days: 1
+    max_reality_age_days: 1
     limit_per_query: 25
     queries:
       - "QA Automation OR SDET"

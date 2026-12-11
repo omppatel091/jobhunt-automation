@@ -13,7 +13,7 @@ from rich.table import Table
 from jobhunt.config import AppConfig, load_config
 from jobhunt.db import JobDatabase
 from jobhunt.filters import filter_job
-from jobhunt.models import ApplicationStatus, JobPosting
+from jobhunt.models import ApplicationStatus, JobCategory, JobPosting
 from jobhunt.security import sanitize_posting_text
 from jobhunt.sources.aggregators import AggregatorsSource
 from jobhunt.sources.ats_boards import ATSBoardsSource
@@ -131,15 +131,28 @@ def cmd_report(
     sync_sheets: bool,
     sync_notion: bool,
     strict_email: bool = False,
+    require_date: bool = False,
 ) -> int:
     since_iso = (datetime.now(timezone.utc) - timedelta(hours=hours)).replace(microsecond=0).isoformat()
+    govt_cats = {JobCategory.CENTRAL_GOVT, JobCategory.GUJARAT_GOVT, JobCategory.PSU}
     with JobDatabase(cfg.db_path) as db:
         raw_new = db.query_jobs(
             since_iso=since_iso,
             only_unemailed=send_email,
             limit=250,
         )
-        new_jobs = [j for j in raw_new if filter_job(j, cfg) is not None and not url_has_stale_year(j.apply_url)]
+        new_jobs = [
+            j
+            for j in raw_new
+            if filter_job(j, cfg) is not None
+            and not url_has_stale_year(j.apply_url)
+            and (
+                not require_date
+                or j.posted_date is not None
+                or (j.category in govt_cats and j.deadline_date is not None)
+                or (j.source.startswith("tinyfish:") and len(j.raw_description) >= 200)
+            )
+        ]
         deadlines = db.get_upcoming_deadlines(days_ahead=7, govt_only=True)
         all_active = db.query_jobs(limit=500)
 
@@ -316,6 +329,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_rep.add_argument("--hours", type=int, default=24)
     p_rep.add_argument("--send-email", action="store_true")
     p_rep.add_argument("--strict-email", action="store_true")
+    p_rep.add_argument("--require-date", action="store_true")
     p_rep.add_argument("--send-telegram", action="store_true")
     p_rep.add_argument("--sync-sheets", action="store_true")
     p_rep.add_argument("--sync-notion", action="store_true")
@@ -362,8 +376,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.send_email,
             args.send_telegram,
             args.sync_sheets,
-            args.sync_notion,
+            sync_notion=args.sync_notion,
             strict_email=args.strict_email,
+            require_date=args.require_date,
         )
     if args.command == "tailor":
         return cmd_tailor(cfg, args.job_id, args.top)
