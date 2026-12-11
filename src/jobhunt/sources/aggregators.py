@@ -140,6 +140,10 @@ class AggregatorsSource(BaseSource):
             loc = item.get("location") or ("Remote" if item.get("remote") else "")
             if not (item.get("remote") or is_india_or_remote(loc)):
                 continue
+            created_ts = item.get("created_at")
+            posted_date = None
+            if isinstance(created_ts, (int, float)) and created_ts > 0:
+                posted_date = datetime.fromtimestamp(created_ts, tz=timezone.utc).date().isoformat()
             results.append(
                 JobPosting(
                     title=item.get("title", "").strip(),
@@ -147,6 +151,7 @@ class AggregatorsSource(BaseSource):
                     category=JobCategory.AGGREGATOR,
                     source="arbeitnow",
                     location=loc or "Remote",
+                    posted_date=posted_date,
                     apply_url=item.get("url", ""),
                     skills=item.get("tags") or [],
                     raw_description=html_to_text(item.get("description", "")),
@@ -177,6 +182,8 @@ class AggregatorsSource(BaseSource):
                 else:
                     apply_url = "https://unstop.com/jobs"
                 org = (item.get("organisation") or {}).get("name") or "Unknown"
+                posted_raw = str(item.get("start_date") or item.get("updated_at") or "").strip()
+                posted_date = posted_raw[:10] if len(posted_raw) >= 10 and posted_raw[:4].isdigit() else None
                 results.append(
                     JobPosting(
                         title=(item.get("title") or "").strip(),
@@ -184,6 +191,7 @@ class AggregatorsSource(BaseSource):
                         category=JobCategory.AGGREGATOR,
                         source="unstop",
                         location="India",
+                        posted_date=posted_date,
                         deadline_date=(item.get("end_date") or "")[:10] or None,
                         apply_url=apply_url,
                         raw_description=html_to_text(item.get("details") or item.get("seo_description") or ""),

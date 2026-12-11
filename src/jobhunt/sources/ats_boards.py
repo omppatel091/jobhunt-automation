@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlparse
 
@@ -10,7 +11,7 @@ import httpx
 
 from jobhunt.config import AppConfig
 from jobhunt.models import JobCategory, JobPosting
-from jobhunt.sources.base import BaseSource, html_to_text, is_india_or_remote
+from jobhunt.sources.base import BaseSource, extract_posted_date, html_to_text, is_india_or_remote
 
 logger = logging.getLogger("jobhunt.sources.ats")
 
@@ -92,6 +93,10 @@ class ATSBoardsSource(BaseSource):
             if not is_india_or_remote(location):
                 continue
             desc = html_to_text(item.get("description") or item.get("descriptionPlain") or "")
+            created_ms = item.get("createdAt")
+            posted_date = None
+            if isinstance(created_ms, (int, float)) and created_ms > 0:
+                posted_date = datetime.fromtimestamp(created_ms / 1000, tz=timezone.utc).date().isoformat()
             jobs.append(
                 JobPosting(
                     title=(item.get("text") or "").strip(),
@@ -99,6 +104,7 @@ class ATSBoardsSource(BaseSource):
                     category=JobCategory.ATS_DIRECT,
                     source=f"lever:{slug}",
                     location=location,
+                    posted_date=posted_date,
                     apply_url=item.get("hostedUrl") or item.get("applyUrl") or "",
                     raw_description=desc,
                 )
@@ -226,11 +232,14 @@ class ATSBoardsSource(BaseSource):
             seen_paths.add(ext_path)
 
             desc = ""
+            posted_date = extract_posted_date(str(item.get("postedOn") or ""))
             try:
                 detail = client.get(f"{cxs_base}{ext_path}")
                 if detail.status_code == 200:
                     info = detail.json().get("jobPostingInfo") or {}
                     desc = html_to_text(info.get("jobDescription") or "")
+                    if not posted_date and info.get("startDate"):
+                        posted_date = str(info.get("startDate"))[:10]
             except Exception:
                 pass
 
@@ -241,6 +250,7 @@ class ATSBoardsSource(BaseSource):
                     category=JobCategory.ATS_DIRECT,
                     source=f"workday:{company_name.lower().replace(' ', '_')}",
                     location=location,
+                    posted_date=posted_date,
                     apply_url=f"{web_base}{ext_path}",
                     raw_description=desc,
                 )

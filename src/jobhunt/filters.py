@@ -9,6 +9,7 @@ from typing import Any, Optional
 from jobhunt.config import AppConfig
 from jobhunt.models import JobCategory, JobPosting, RoleTrack
 from jobhunt.security import sanitize_posting_text
+from jobhunt.sources.base import extract_posted_date, url_has_stale_year
 
 _GOVT_CATEGORIES = frozenset({
     JobCategory.CENTRAL_GOVT,
@@ -141,11 +142,41 @@ def is_experience_eligible(job: JobPosting, max_years: float = 3.0) -> bool:
     return True
 
 
+_SEO_AGGREGATOR_SOURCES = frozenset({
+    "freshersnow",
+    "indgovtjobs",
+    "sarkariresult",
+    "freejobalert_central",
+    "freejobalert_gujarat",
+    "freejobalert_psu",
+})
+
+_STALE_POST_RE = re.compile(
+    r"\b(?:30\+\s*days?\s*ago|\d+\s*(?:months?|years?)\s*ago|"
+    r"(?:posted|published|updated)\s*(?:on|:)?\s*(?:201\d|202[0-4])[-/\s])\b",
+    re.IGNORECASE,
+)
+
+
 def filter_job(job: JobPosting, cfg: AppConfig) -> Optional[JobPosting]:
     """Filter, sanitize, and enrich a JobPosting according to strict user tracks and eligibility."""
     if job.raw_description:
         clean_desc, _ = sanitize_posting_text(job.raw_description)
         job.raw_description = clean_desc
+
+    today_iso = date.today().isoformat()
+    if url_has_stale_year(job.apply_url) and not (job.deadline_date and job.deadline_date >= today_iso):
+        return None
+
+    if job.raw_description and _STALE_POST_RE.search(job.raw_description[:2500]):
+        if not (job.deadline_date and job.deadline_date >= today_iso):
+            return None
+
+    if not job.posted_date and job.raw_description:
+        job.posted_date = extract_posted_date(job.raw_description[:1500])
+
+    if job.source in _SEO_AGGREGATOR_SOURCES and not job.posted_date and not job.deadline_date:
+        return None
 
     profile_cfg = cfg.profile
     exp_cfg = profile_cfg.get("experience", {})

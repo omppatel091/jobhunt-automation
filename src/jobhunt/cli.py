@@ -17,7 +17,7 @@ from jobhunt.models import ApplicationStatus, JobPosting
 from jobhunt.security import sanitize_posting_text
 from jobhunt.sources.aggregators import AggregatorsSource
 from jobhunt.sources.ats_boards import ATSBoardsSource
-from jobhunt.sources.base import BaseSource
+from jobhunt.sources.base import BaseSource, url_has_stale_year
 from jobhunt.sources.browser_portals import BrowserPortalsSource, PORTAL_LOGIN_URLS, interactive_login
 from jobhunt.sources.central_govt import CentralGovtSource
 from jobhunt.sources.freehire import FreehireSource
@@ -134,11 +134,12 @@ def cmd_report(
 ) -> int:
     since_iso = (datetime.now(timezone.utc) - timedelta(hours=hours)).replace(microsecond=0).isoformat()
     with JobDatabase(cfg.db_path) as db:
-        new_jobs = db.query_jobs(
+        raw_new = db.query_jobs(
             since_iso=since_iso,
             only_unemailed=send_email,
             limit=250,
         )
+        new_jobs = [j for j in raw_new if filter_job(j, cfg) is not None and not url_has_stale_year(j.apply_url)]
         deadlines = db.get_upcoming_deadlines(days_ahead=7, govt_only=True)
         all_active = db.query_jobs(limit=500)
 

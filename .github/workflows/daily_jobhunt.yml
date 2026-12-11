@@ -2,8 +2,8 @@ name: Daily JobHunt Pipeline
 
 on:
   schedule:
-    # 03:00 UTC = 08:30 AM IST every day
-    - cron: "0 3 * * *"
+    # 02:42 UTC = 08:12 AM IST (off-peak minute avoids GitHub :00 cron drops -> arrives ~8:15-8:30 AM IST)
+    - cron: "42 2 * * *"
   workflow_dispatch:
 
 jobs:

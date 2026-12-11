@@ -14,7 +14,7 @@ import httpx
 from jobhunt.config import AppConfig
 from jobhunt.filters import _any_term
 from jobhunt.models import JobCategory, JobPosting, canonicalize_url
-from jobhunt.sources.base import BaseSource
+from jobhunt.sources.base import BaseSource, extract_posted_date, url_has_stale_year
 
 logger = logging.getLogger("jobhunt.sources.tinyfish")
 
@@ -355,7 +355,11 @@ class TinyFishCareersSource(BaseSource):
                     raw_title = (page.get("title") or search_meta.get("title") or "").strip()
 
                     clean_title, company = _clean_title_and_company(raw_title, text, final_url)
-                    if not clean_title:
+                    if not clean_title or url_has_stale_year(final_url):
+                        continue
+
+                    combined_desc = f"{desc_meta}\n\n{text}".strip()[:6000]
+                    if len(combined_desc) < 120:
                         continue
 
                     location_str, is_india_match = _extract_location(clean_title, f"{desc_meta}\n{text}")
@@ -363,10 +367,13 @@ class TinyFishCareersSource(BaseSource):
                         continue
 
                     pub_raw = str(page.get("published_date") or "").strip()
-                    posted_date = pub_raw[:10] if len(pub_raw) >= 10 and pub_raw[:4].isdigit() else None
+                    posted_date = (
+                        pub_raw[:10]
+                        if len(pub_raw) >= 10 and pub_raw[:4].isdigit()
+                        else extract_posted_date(f"{desc_meta}\n{text[:1500]}")
+                    )
 
                     host = urlparse(final_url).netloc.lower().removeprefix("www.") or "careers"
-                    combined_desc = f"{desc_meta}\n\n{text}".strip()[:6000]
 
                     jobs.append(
                         JobPosting(

@@ -13,6 +13,7 @@ from bs4 import BeautifulSoup
 
 from jobhunt.models import JobCategory, JobPosting
 from jobhunt.pdf_parser import extract_circular_metadata, extract_pdf_bytes_metadata, parse_date_to_iso
+from jobhunt.sources.base import extract_posted_date, url_has_stale_year
 
 logger = logging.getLogger("jobhunt.sources.govt")
 
@@ -155,7 +156,14 @@ def extract_notices_from_html(
     )
 
     for title, apply_url, pdf_url, inline_deadline in candidates[:30]:
+        if url_has_stale_year(apply_url):
+            continue
+        title_l = title.lower()
+        if is_aggregator and title_l.startswith(("govt jobs for ", "diploma govt jobs", "latest govt jobs")):
+            continue
+
         meta = extract_circular_metadata(title)
+        posted_date: Optional[str] = None
         if pdf_url and spec.fetch_pdfs and client is not None and pdfs_fetched < max_pdfs:
             try:
                 pdf_resp = client.get(pdf_url, timeout=10.0)
@@ -169,11 +177,23 @@ def extract_notices_from_html(
                 detail_resp = client.get(apply_url, timeout=10.0)
                 if detail_resp.status_code == 200:
                     detail_soup = BeautifulSoup(detail_resp.text, "lxml")
+                    for sel, attr in (
+                        ("meta[property='article:published_time']", "content"),
+                        ("meta[property='article:modified_time']", "content"),
+                        ("time[datetime]", "datetime"),
+                    ):
+                        el = detail_soup.select_one(sel)
+                        if el and el.get(attr):
+                            posted_date = parse_date_to_iso(str(el.get(attr))[:10]) or posted_date
+                            if posted_date:
+                                break
                     for tag in detail_soup(["script", "style", "nav", "footer", "aside"]):
                         tag.decompose()
                     main_node = detail_soup.select_one("article, main, div.entry-content, div.post-content") or detail_soup
                     detail_text = " ".join(main_node.get_text(" ", strip=True).split())
                     meta = extract_circular_metadata(detail_text[:8000])
+                    if not posted_date:
+                        posted_date = extract_posted_date(detail_text[:1500])
                     details_fetched += 1
             except Exception as exc:
                 logger.debug("Aggregator detail fetch failed (%s): %s", apply_url, exc)
@@ -190,6 +210,7 @@ def extract_notices_from_html(
                 is_contractual=meta.is_contractual,
                 vacancies=meta.vacancies,
                 age_limit=meta.age_limit,
+                posted_date=posted_date,
                 deadline_date=meta.deadline_date or inline_deadline,
                 apply_url=apply_url,
                 notification_pdf_url=pdf_url,

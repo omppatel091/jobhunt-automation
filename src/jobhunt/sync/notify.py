@@ -5,8 +5,9 @@ from __future__ import annotations
 import html
 import logging
 import os
+import re
 import smtplib
-from datetime import date
+from datetime import date, timedelta
 from email.message import EmailMessage
 from pathlib import Path
 from typing import Optional
@@ -15,6 +16,7 @@ import httpx
 
 from jobhunt.config import AppConfig
 from jobhunt.models import JobCategory, JobPosting, RoleTrack
+from jobhunt.security import sanitize_posting_text
 
 logger = logging.getLogger("jobhunt.sync.notify")
 
@@ -48,6 +50,37 @@ def _is_gujarat_job(job: JobPosting) -> bool:
         return True
     haystack = f"{job.location} {job.title}".lower()
     return any(hint in haystack for hint in _GUJARAT_HINTS)
+
+
+_MARKDOWN_NOISE_RE = re.compile(r"(?:https?://\S+|[*_`#>]+)")
+
+
+def _format_experience(job: JobPosting) -> str:
+    if job.experience_min is not None and job.experience_max is not None:
+        lo = int(job.experience_min) if float(job.experience_min).is_integer() else job.experience_min
+        hi = int(job.experience_max) if float(job.experience_max).is_integer() else job.experience_max
+        return f"Exp: {lo}–{hi} yrs"
+    if job.experience_min is not None:
+        lo = int(job.experience_min) if float(job.experience_min).is_integer() else job.experience_min
+        return "Fresher / 0+ yrs" if lo == 0 else f"Exp: {lo}+ yrs"
+    return ""
+
+
+def _summarize_description(job: JobPosting, max_len: int = 190) -> str:
+    """Produce a concise, clean single-paragraph JD snippet for email cards."""
+    raw = job.raw_description or ""
+    if not raw:
+        return ""
+    cleaned, _ = sanitize_posting_text(raw)
+    cleaned = _MARKDOWN_NOISE_RE.sub(" ", cleaned)
+    cleaned = " ".join(cleaned.split())
+    title = (job.title or "").strip()
+    if title and cleaned.lower().startswith(title.lower()):
+        cleaned = cleaned[len(title) :].lstrip(" :-–|•")
+    if len(cleaned) <= max_len:
+        return cleaned
+    cut = cleaned[:max_len].rsplit(" ", 1)[0].rstrip(" ,;:-")
+    return f"{cut}…" if cut else f"{cleaned[:max_len]}…"
 
 
 def build_digest_markdown(
@@ -88,11 +121,16 @@ def build_digest_markdown(
         lines.append(f"## Priority: Gujarat Jobs ({len(gujarat_jobs)})")
         for job in gujarat_jobs:
             score_str = f" | Score: **{job.match_score}**" if job.match_score is not None else ""
+            post_str = f" | Posted: {job.posted_date}" if job.posted_date else ""
+            exp_str = f" | {_format_experience(job)}" if _format_experience(job) else ""
             dl_str = f" | Deadline: {job.deadline_date}" if job.deadline_date else ""
+            summary = _summarize_description(job, max_len=160)
             lines.append(
-                f"- **{job.title}** @ *{job.company_or_org}* ({job.location}{dl_str}{score_str}) "
+                f"- **{job.title}** @ *{job.company_or_org}* ({job.location}{post_str}{exp_str}{dl_str}{score_str}) "
                 f"via `{', '.join(job.alternate_sources)}` — [Apply]({job.apply_url})"
             )
+            if summary:
+                lines.append(f"  - {summary}")
         lines.append("")
 
     govt_cats = {JobCategory.CENTRAL_GOVT, JobCategory.GUJARAT_GOVT, JobCategory.PSU}
@@ -106,11 +144,16 @@ def build_digest_markdown(
         lines.append(f"## {_TRACK_LABELS[track]} ({len(track_jobs)})")
         for job in track_jobs[:20]:
             score_str = f" | Score: **{job.match_score}**" if job.match_score is not None else ""
+            post_str = f" | Posted: {job.posted_date}" if job.posted_date else ""
+            exp_str = f" | {_format_experience(job)}" if _format_experience(job) else ""
             sal_str = f" | {job.salary_or_pay}" if job.salary_or_pay else ""
+            summary = _summarize_description(job, max_len=160)
             lines.append(
-                f"- **{job.title}** @ *{job.company_or_org}* ({job.location}{sal_str}{score_str}) "
+                f"- **{job.title}** @ *{job.company_or_org}* ({job.location}{post_str}{exp_str}{sal_str}{score_str}) "
                 f"via `{', '.join(job.alternate_sources)}` — [Apply]({job.apply_url})"
             )
+            if summary:
+                lines.append(f"  - {summary}")
         lines.append("")
 
     if govt_jobs:
@@ -210,6 +253,7 @@ def build_digest_html(
             f"padding-left:10px;margin-bottom:10px;'>{html.escape(title)} ({len(items)})</div>"
         )
         shown = items if max_items is None else items[:max_items]
+        recent_cutoff = (today - timedelta(days=2)).isoformat()
         for j in shown:
             badges: list[str] = []
             if j.match_score is not None:
@@ -219,6 +263,21 @@ def build_digest_html(
                     badges.append(_badge(f"Score {j.match_score}", "#dbeafe", "#1e40af"))
                 else:
                     badges.append(_badge(f"Score {j.match_score}", "#f3f4f6", "#374151"))
+            if j.posted_date:
+                if j.posted_date >= recent_cutoff:
+                    badges.append(_badge(f"Posted {j.posted_date}", "#dcfce7", "#166534"))
+                else:
+                    badges.append(_badge(f"Posted {j.posted_date}", "#f1f5f9", "#475569"))
+            if j.role_track and j.role_track in _TRACK_LABELS:
+                short_track = {
+                    RoleTrack.QA_SDET: "QA / SDET",
+                    RoleTrack.AI_ML: "AI / ML",
+                    RoleTrack.CHEM_SOFTWARE: "Chem + Tech",
+                }[j.role_track]
+                badges.append(_badge(short_track, "#e0e7ff", "#3730a3"))
+            exp_text = _format_experience(j)
+            if exp_text:
+                badges.append(_badge(exp_text, "#fef9c3", "#854d0e"))
             if j.deadline_date:
                 badges.append(_badge(f"Deadline {j.deadline_date}", "#fee2e2", "#991b1b"))
             if j.gate_required and j.gate_required != "unknown":
@@ -229,9 +288,20 @@ def build_digest_html(
                 badges.append(_badge(src, "#f1f5f9", "#475569"))
 
             sub_bits = [j.company_or_org, j.location]
+            if j.posted_date:
+                sub_bits.append(f"Posted {j.posted_date}")
+            if exp_text:
+                sub_bits.append(exp_text)
             if j.salary_or_pay:
                 sub_bits.append(j.salary_or_pay)
             sub_line = " &bull; ".join(html.escape(b) for b in sub_bits if b)
+            summary = _summarize_description(j, max_len=190)
+            summary_html = (
+                f"<div style='font-size:12.5px;color:#334155;margin:0 0 8px 0;line-height:1.4;'>"
+                f"{html.escape(summary)}</div>"
+                if summary
+                else ""
+            )
 
             parts.append(
                 "<div style='background:#ffffff;border:1px solid #e5e7eb;border-radius:8px;"
@@ -241,7 +311,8 @@ def build_digest_html(
                 f"<div style='font-size:15px;font-weight:700;color:#0f172a;margin-bottom:4px;'>"
                 f"<a href='{html.escape(j.apply_url)}' style='color:#0f172a;text-decoration:none;'>"
                 f"{html.escape(_short_title(j.title))}</a></div>"
-                f"<div style='font-size:13px;color:#4b5563;margin-bottom:8px;'>{sub_line}</div>"
+                f"<div style='font-size:12.5px;color:#4b5563;margin-bottom:6px;'>{sub_line}</div>"
+                f"{summary_html}"
                 f"<div>{''.join(badges)}</div>"
                 "</td>"
                 "<td style='vertical-align:middle;text-align:right;white-space:nowrap;'>"

@@ -14,7 +14,7 @@ from bs4 import BeautifulSoup
 from jobhunt.config import AppConfig
 from jobhunt.models import JobCategory, JobPosting
 from jobhunt.pdf_parser import parse_date_to_iso
-from jobhunt.sources.base import BaseSource, html_to_text
+from jobhunt.sources.base import BaseSource, extract_posted_date, html_to_text, url_has_stale_year
 
 logger = logging.getLogger("jobhunt.sources.public_portals")
 
@@ -28,28 +28,7 @@ _META_DATE_RE = re.compile(
 
 
 def _parse_relative_posted_date(text: str, ref: date | None = None) -> str | None:
-    today = ref or date.today()
-    lower = (text or "").lower()
-    if any(tok in lower for tok in ("just now", "today", "few hours", "hour ago", "hours ago")):
-        return today.isoformat()
-    if "yesterday" in lower:
-        return (today - timedelta(days=1)).isoformat()
-    try:
-        if m := _REL_DAYS_RE.search(lower):
-            days = int(m.group(1))
-            if 0 <= days <= 3650:
-                return (today - timedelta(days=days)).isoformat()
-        if m := _REL_WEEKS_RE.search(lower):
-            weeks = int(m.group(1))
-            if 0 <= weeks <= 520:
-                return (today - timedelta(weeks=weeks)).isoformat()
-        if m := _REL_MONTHS_RE.search(lower):
-            months = int(m.group(1))
-            if 0 <= months <= 120:
-                return (today - timedelta(days=30 * months)).isoformat()
-    except (OverflowError, ValueError):
-        return None
-    return parse_date_to_iso(text)
+    return extract_posted_date(text, ref=ref)
 
 
 def _extract_html_posted_date(raw_html: str, soup: BeautifulSoup) -> str | None:
@@ -59,6 +38,7 @@ def _extract_html_posted_date(raw_html: str, soup: BeautifulSoup) -> str | None:
     for sel, attr in (
         ("meta[property='article:published_time']", "content"),
         ("meta[property='article:modified_time']", "content"),
+        ("meta[name='publish_date']", "content"),
         ("time[datetime]", "datetime"),
     ):
         el = soup.select_one(sel)
@@ -66,7 +46,7 @@ def _extract_html_posted_date(raw_html: str, soup: BeautifulSoup) -> str | None:
             val = str(el.get(attr))[:10]
             if re.match(r"20\d{2}-\d{2}-\d{2}", val):
                 return val
-    return _parse_relative_posted_date(soup.get_text(" ", strip=True)[:2000])
+    return _parse_relative_posted_date(soup.get_text(" ", strip=True)[:2500])
 
 
 class PublicPortalsSource(BaseSource):
@@ -131,11 +111,17 @@ class PublicPortalsSource(BaseSource):
         def _load_shine_detail(item: tuple[str, str, str]) -> JobPosting:
             title, href, default_loc = item
             desc = title
+            company = "Shine Listing"
             posted_date = None
             try:
                 d_resp = client.get(href)
                 if d_resp.status_code == 200:
                     d_soup = BeautifulSoup(d_resp.text, "lxml")
+                    comp_el = d_soup.select_one("div.JobDetailWidget_jobCard_cName__qvsYj, span.job_company_name, .comp_name, h2")
+                    if comp_el:
+                        c_txt = " ".join(comp_el.get_text(" ", strip=True).split())
+                        if 2 <= len(c_txt) <= 80:
+                            company = c_txt
                     jd_el = d_soup.select_one("div.jobDetailDesc, main, article") or d_soup
                     desc = html_to_text(str(jd_el))[:4000]
                     posted_date = _extract_html_posted_date(d_resp.text, d_soup)
@@ -143,7 +129,7 @@ class PublicPortalsSource(BaseSource):
                 pass
             return JobPosting(
                 title=title,
-                company_or_org="Shine Listing",
+                company_or_org=company,
                 category=JobCategory.PRIVATE_PORTAL,
                 source="shine",
                 location=default_loc,
@@ -269,13 +255,13 @@ class PublicPortalsSource(BaseSource):
                 if not a or not a.get("href"):
                     continue
                 href = a["href"].strip()
-                if href in seen_urls or any(x in href for x in ("t.me/", "whatsapp.com")):
+                if href in seen_urls or url_has_stale_year(href) or any(x in href for x in ("t.me/", "whatsapp.com")):
                     continue
                 seen_urls.add(href)
 
                 desc = row_text
                 posted_date = _parse_relative_posted_date(row_text)
-                if len(results) < 35:
+                if len(results) < 55:
                     try:
                         d_resp = client.get(href)
                         if d_resp.status_code == 200:

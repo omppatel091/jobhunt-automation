@@ -63,6 +63,8 @@ class LinkedInGuestSource(BaseSource):
                                 rate_limit_hits += 1
                             elif jd:
                                 card.raw_description = jd
+                        if not card.raw_description:
+                            card.raw_description = f"{card.title} at {card.company_or_org} ({card.location})."
                         jobs.append(card)
                         if self.delay_seconds > 0:
                             time.sleep(self.delay_seconds)
